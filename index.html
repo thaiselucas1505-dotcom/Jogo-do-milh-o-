@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Jogo do Milhão da Família</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --bg-stage: #070d1f;
+      --bg-panel: #0e1938;
+      --bg-card: #13224a;
+      --gold: #f5b935;
+      --gold-light: #ffd970;
+      --gold-dark: #c48a12;
+      --border-glow: rgba(245, 185, 53, 0.35);
+      --text-main: #f8fafc;
+      --text-sub: #a8b7d4;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top, #172b63 0%, #091229 50%, #050a18 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .gold-gradient {
+      background: linear-gradient(135deg, #ffd970 0%, #f5b935 50%, #c48a12 100%);
+      color: #091124;
+    }
+
+    .gold-text {
+      background: linear-gradient(135deg, #ffe594 0%, #f5b935 60%, #e09f1f 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(19, 34, 74, 0.92) 0%, rgba(11, 20, 46, 0.96) 100%);
+      border: 1px solid rgba(148, 179, 255, 0.22);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .question-box {
+      background: linear-gradient(180deg, #1b3170 0%, #0f1f4a 100%);
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 28px rgba(245, 185, 53, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .option-btn {
+      background: linear-gradient(180deg, #142657 0%, #0d1a3d 100%);
+      border: 1.5px solid rgba(245, 185, 53, 0.35);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--gold-light);
+      background: linear-gradient(180deg, #1d3678 0%, #132659 100%);
+      transform: translateY(-1px);
+    }
+    .option-btn:disabled { cursor: default; }
+    .option-btn.selected {
+      background: linear-gradient(180deg, #b8820d 0%, #8a6006 100%);
+      border-color: #ffe594;
+      color: #fff;
+    }
+    .option-btn.correct {
+      background: linear-gradient(180deg, #16a34a 0%, #15803d 100%) !important;
+      border-color: #86efac !important;
+      color: #fff !important;
+      animation: pulseWin 0.45s ease;
+    }
+    .option-btn.wrong {
+      background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%) !important;
+      border-color: #fca5a5 !important;
+      color: #fff !important;
+    }
+    .option-btn.eliminated {
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    @keyframes pulseWin {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+
+    .ladder-item {
+      border-radius: 0.5rem;
+      padding: 0.28rem 0.65rem;
+      font-size: 0.72rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-sub);
+    }
+    .ladder-item.active {
+      background: linear-gradient(90deg, #f5b935 0%, #d49615 100%);
+      color: #081024;
+      font-weight: 800;
+    }
+    .ladder-item.safe {
+      color: #fde68a;
+      font-weight: 700;
+    }
+    .ladder-item.passed {
+      color: #4ade80;
+    }
+
+    .modal-backdrop {
+      background: rgba(3, 7, 18, 0.72);
+      backdrop-filter: blur(5px);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(245, 185, 53, 0.35); border-radius: 9999px; }
+  </style>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#070d1f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Jogo do Milhão" />
+</head>
+<body>
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 px-4 sm:px-6 py-3 flex items-center justify-between gap-3" style="background: rgba(7, 13, 31, 0.85); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(245, 185, 53, 0.2);">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="gold-gradient h-9 w-9 rounded-xl flex items-center justify-center shrink-0 shadow">
+          <i data-lucide="trophy" class="h-5 w-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm sm:text-base font-black tracking-tight gold-text truncate">JOGO DO MILHÃO</div>
+          <div class="text-[10px] sm:text-[11px] truncate" style="color: var(--text-sub);" id="header-bank-info">Banco de 90 questões · Edição Família</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-nav-home" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-white/10 transition flex items-center gap-1.5">
+          <i data-lucide="home" class="h-4 w-4"></i>
+          <span class="hidden sm:inline">Início</span>
+        </button>
+        <button id="btn-nav-ranking" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-white/10 transition flex items-center gap-1.5">
+          <i data-lucide="medal" class="h-4 w-4" style="color: var(--gold);"></i>
+          <span class="hidden sm:inline">Ranking</span>
+        </button>
+        <button id="btn-mute" class="rounded-lg p-2 hover:bg-white/10 transition" title="Ativar/Desativar som">
+          <i data-lucide="volume-2" class="h-4 w-4" id="mute-icon"></i>
+        </button>
+      </div>
+    </header>
+
+    <main id="main" class="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6"></main>
+  </div>
+
+  <!-- Help Modal (Universitários / Cartas) -->
+  <div id="modal-help" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="panel w-full max-w-md rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="help-title" class="text-base font-bold gold-text">Ajuda</h3>
+        <button id="btn-close-help" class="rounded-lg p-1.5 hover:bg-white/10"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <div id="help-body" class="space-y-3 text-sm"></div>
+      <div class="mt-5 flex justify-end">
+        <button id="btn-ok-help" class="gold-gradient rounded-xl px-5 py-2 text-xs font-extrabold">Voltar à pergunta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Code Modal -->
+  <div id="modal-share" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="panel w-full max-w-md rounded-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold gold-text">Desafio em Família</h3>
+        <button id="btn-close-share" class="rounded-lg p-1.5 hover:bg-white/10"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <p class="text-xs leading-relaxed" style="color: var(--text-sub);">
+        Copie o código do ranking abaixo para enviar no grupo da família no WhatsApp, ou cole um código recebido para somar os placares aqui!
+      </p>
+      <textarea id="share-code-box" rows="4" class="w-full rounded-xl p-3 text-xs font-mono outline-none" style="background: rgba(0,0,0,0.35); border: 1px solid rgba(245,185,53,0.3); color: #fff;"></textarea>
+      <div class="flex flex-wrap gap-2 justify-end">
+        <button id="btn-copy-share" class="rounded-xl px-4 py-2 text-xs font-semibold bg-white/10 hover:bg-white/20 transition">Copiar placar</button>
+        <button id="btn-import-share" class="gold-gradient rounded-xl px-4 py-2 text-xs font-extrabold">Mesclar placar colado</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Ranking Modal -->
+  <div id="modal-reset-rank" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="panel w-full max-w-sm rounded-2xl p-5 space-y-4">
+      <h3 class="text-sm font-bold">Zerar o ranking da família?</h3>
+      <p class="text-xs" style="color: var(--text-sub);">Isso apaga todas as pontuações registradas neste dispositivo.</p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-rank-reset" class="rounded-lg px-3.5 py-2 text-xs font-medium hover:bg-white/10">Cancelar</button>
+        <button id="btn-confirm-rank-reset" class="rounded-lg px-3.5 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white">Zerar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'jogo_do_milhao_familia_v1';
+
+      // Prize ladder: 16 steps (authentic Brazilian Show do Milhão)
+      const PRIZES = [
+        { q: 1,  label: 'R$ 1 mil',    value: 1000,    safe: false, level: 'facil' },
+        { q: 2,  label: 'R$ 2 mil',    value: 2000,    safe: false, level: 'facil' },
+        { q: 3,  label: 'R$ 3 mil',    value: 3000,    safe: false, level: 'facil' },
+        { q: 4,  label: 'R$ 4 mil',    value: 4000,    safe: false, level: 'facil' },
+        { q: 5,  label: 'R$ 5 mil',    value: 5000,    safe: true,  level: 'facil' },
+        { q: 6,  label: 'R$ 10 mil',   value: 10000,   safe: false, level: 'medio' },
+        { q: 7,  label: 'R$ 20 mil',   value: 20000,   safe: false, level: 'medio' },
+        { q: 8,  label: 'R$ 30 mil',   value: 30000,   safe: false, level: 'medio' },
+        { q: 9,  label: 'R$ 40 mil',   value: 40000,   safe: false, level: 'medio' },
+        { q: 10, label: 'R$ 50 mil',   value: 50000,   safe: true,  level: 'medio' },
+        { q: 11, label: 'R$ 100 mil',  value: 100000,  safe: false, level: 'dificil' },
+        { q: 12, label: 'R$ 200 mil',  value: 200000,  safe: false, level: 'dificil' },
+        { q: 13, label: 'R$ 300 mil',  value: 300000,  safe: false, level: 'dificil' },
+        { q: 14, label: 'R$ 400 mil',  value: 400000,  safe: false, level: 'dificil' },
+        { q: 15, label: 'R$ 500 mil',  value: 500000,  safe: false, level: 'dificil' },
+        { q: 16, label: 'R$ 1 MILHÃO', value: 1000000, safe: true,  level: 'dificil' }
+      ];
+
+      // 90 verified general knowledge questions (30 Fácil, 30 Médio, 30 Difícil)
+      const QUESTIONS = [
+        // --- FÁCIL (30) ---
+        { l:'facil', c:'Geografia', q:'Qual é a capital do Brasil?', o:['São Paulo','Rio de Janeiro','Brasília','Belo Horizonte'], a:2 },
+        { l:'facil', c:'Ciências', q:'Qual planeta é conhecido como o "Planeta Vermelho"?', o:['Vênus','Marte','Júpiter','Saturno'], a:1 },
+        { l:'facil', c:'Conhecimentos Gerais', q:'Quantos dias tem um ano bissexto?', o:['364','365','366','367'], a:2 },
+        { l:'facil', c:'História', q:'Em que ano o Brasil foi descoberto pelos portugueses?', o:['1492','1500','1530','1822'], a:1 },
+        { l:'facil', c:'Geografia', q:'Qual é o maior oceano da Terra?', o:['Atlântico','Índico','Ártico','Pacífico'], a:3 },
+        { l:'facil', c:'Ciências', q:'Qual é a fórmula química da água?', o:['CO₂','H₂O','O₂','NaCl'], a:1 },
+        { l:'facil', c:'Esportes', q:'Quantos jogadores de cada time ficam em campo no futebol?', o:['9','10','11','12'], a:2 },
+        { l:'facil', c:'Artes', q:'Quem pintou a Mona Lisa?', o:['Van Gogh','Pablo Picasso','Leonardo da Vinci','Michelangelo'], a:2 },
+        { l:'facil', c:'Geografia', q:'Em qual continente fica o Egito?', o:['Ásia','Europa','África','Oceania'], a:2 },
+        { l:'facil', c:'Ciências', q:'Qual órgão humano é responsável por bombear o sangue?', o:['Pulmão','Coração','Fígado','Rim'], a:1 },
+        { l:'facil', c:'Conhecimentos Gerais', q:'Qual é a moeda oficial do Brasil?', o:['Peso','Dólar','Real','Euro'], a:2 },
+        { l:'facil', c:'Geografia', q:'Qual é a capital da França?', o:['Londres','Roma','Madri','Paris'], a:3 },
+        { l:'facil', c:'Ciências', q:'Quantos planetas fazem parte oficialmente do Sistema Solar?', o:['7','8','9','10'], a:1 },
+        { l:'facil', c:'Cultura Geral', q:'Quantas cores tem o arco-íris tradicional?', o:['5','6','7','8'], a:2 },
+        { l:'facil', c:'Geografia', q:'Qual é o maior país do mundo em território?', o:['China','Estados Unidos','Canadá','Rússia'], a:3 },
+        { l:'facil', c:'História', q:'Quem proclamou a Independência do Brasil em 1822?', o:['Dom Pedro I','Dom Pedro II','Tiradentes','Getúlio Vargas'], a:0 },
+        { l:'facil', c:'Ciências', q:'Qual gás as plantas absorvem da atmosfera durante a fotossíntese?', o:['Oxigênio','Nitrogênio','Gás carbônico','Hélio'], a:2 },
+        { l:'facil', c:'Esportes', q:'De quantos em quantos anos acontecem os Jogos Olímpicos de Verão?', o:['2 anos','3 anos','4 anos','5 anos'], a:2 },
+        { l:'facil', c:'Geografia', q:'Qual estado brasileiro tem a cidade de Salvador como capital?', o:['Pernambuco','Bahia','Ceará','Alagoas'], a:1 },
+        { l:'facil', c:'Conhecimentos Gerais', q:'Quantos lados tem um hexágono?', o:['5','6','7','8'], a:1 },
+        { l:'facil', c:'Ciências', q:'Qual é o animal terrestre mais rápido do mundo?', o:['Leão','Guepardo','Cavalo','Avestruz'], a:1 },
+        { l:'facil', c:'Geografia', q:'Qual é a capital da Argentina?', o:['Montevidéu','Santiago','Lima','Buenos Aires'], a:3 },
+        { l:'facil', c:'Cultura Geral', q:'Quantos meses têm 31 dias em um ano?', o:['5','6','7','8'], a:2 },
+        { l:'facil', c:'Ciências', q:'Qual é o maior mamífero do planeta?', o:['Elefante africano','Baleia-azul','Orca','Rinoceronte'], a:1 },
+        { l:'facil', c:'Geografia', q:'Em que estado fica a cidade de Manaus?', o:['Pará','Acre','Amazonas','Rondônia'], a:2 },
+        { l:'facil', c:'História', q:'Qual civilização antiga construiu as famosas pirâmides de Gizé?', o:['Romana','Grega','Egípcia','Inca'], a:2 },
+        { l:'facil', c:'Cultura Geral', q:'Qual instrumento tem teclas brancas e pretas?', o:['Violão','Piano','Flauta','Trompete'], a:1 },
+        { l:'facil', c:'Ciências', q:'A quantos graus Celsius a água ferve ao nível do mar?', o:['80 °C','90 °C','100 °C','120 °C'], a:2 },
+        { l:'facil', c:'Esportes', q:'Qual seleção venceu a Copa do Mundo de Futebol mais vezes?', o:['Alemanha','Itália','Argentina','Brasil'], a:3 },
+        { l:'facil', c:'Geografia', q:'Qual é a capital do Japão?', o:['Pequim','Seul','Tóquio','Bangkok'], a:2 },
+
+        // --- MÉDIO (30) ---
+        { l:'medio', c:'Literatura', q:'Quem escreveu o romance "Dom Casmurro"?', o:['José de Alencar','Machado de Assis','Jorge Amado','Graciliano Ramos'], a:1 },
+        { l:'medio', c:'Geografia', q:'Qual é o rio mais longo em extensão da América do Sul?', o:['Rio Paraná','Rio São Francisco','Rio Amazonas','Rio Orinoco'], a:2 },
+        { l:'medio', c:'Ciências', q:'Qual é o símbolo químico do ouro na tabela periódica?', o:['Ag','Au','Fe','Go'], a:1 },
+        { l:'medio', c:'História', q:'Em que ano caiu o Muro de Berlim?', o:['1985','1989','1991','1994'], a:1 },
+        { l:'medio', c:'Corpo Humano', q:'Qual é o maior osso do corpo humano?', o:['Úmero','Tíbia','Fêmur','Rádio'], a:2 },
+        { l:'medio', c:'Geografia', q:'Qual país tem o maior número de habitantes do mundo atualmente?', o:['China','Índia','Estados Unidos','Indonésia'], a:1 },
+        { l:'medio', c:'Artes', q:'Quem pintou a obra "A Noite Estrelada"?', o:['Claude Monet','Vincent van Gogh','Salvador Dalí','Edvard Munch'], a:1 },
+        { l:'medio', c:'Ciências', q:'Qual é a camada mais externa da Terra?', o:['Manto','Núcleo externo','Crosta','Núcleo interno'], a:2 },
+        { l:'medio', c:'História', q:'Qual foi o primeiro presidente do Brasil?', o:['Getúlio Vargas','Deodoro da Fonseca','Floriano Peixoto','Juscelino Kubitschek'], a:1 },
+        { l:'medio', c:'Geografia', q:'Qual é a capital da Austrália?', o:['Sydney','Melbourne','Camberra','Brisbane'], a:2 },
+        { l:'medio', c:'Ciências', q:'Quantos cromossomos possui uma célula somática humana normal?', o:['23','44','46','48'], a:2 },
+        { l:'medio', c:'Cultura Geral', q:'Em que cidade fica a estátua da Liberdade?', o:['Washington','Nova York','Boston','Miami'], a:1 },
+        { l:'medio', c:'Esportes', q:'Quantas medalhas de ouro Michael Phelps conquistou na carreira olímpica?', o:['18','21','23','28'], a:2 },
+        { l:'medio', c:'Literatura', q:'Quem escreveu a série de livros "Harry Potter"?', o:['Suzanne Collins','J. K. Rowling','Rick Riordan','C. S. Lewis'], a:1 },
+        { l:'medio', c:'Geografia', q:'Qual é o menor país do mundo em área territorial?', o:['Mônaco','San Marino','Vaticano','Liechtenstein'], a:2 },
+        { l:'medio', c:'História', q:'Quem foi o líder da independência da Índia conhecido pela não violência?', o:['Nelson Mandela','Mahatma Gandhi','Winston Churchill','Dalai Lama'], a:1 },
+        { l:'medio', c:'Ciências', q:'Qual vitamina é produzida principalmente pela pele com a exposição solar?', o:['Vitamina A','Vitamina B12','Vitamina C','Vitamina D'], a:3 },
+        { l:'medio', c:'Geografia', q:'Qual é a capital de Portugal?', o:['Porto','Coimbra','Lisboa','Faro'], a:2 },
+        { l:'medio', c:'Cinema', q:'Qual filme ganhou o primeiro Oscar de Melhor Filme da história (1929)?', o:['Asas (Wings)','Metrópolis','Casablanca','E o Vento Levou'], a:0 },
+        { l:'medio', c:'Tecnologia', q:'Qual empresa criou o sistema operacional Android antes de ser comprado pelo Google?', o:['Android Inc.','Apple','Nokia','Microsoft'], a:0 },
+        { l:'medio', c:'Corpo Humano', q:'Qual é o tipo sanguíneo considerado "doador universal" de hemácias?', o:['AB+','AB−','O+','O−'], a:3 },
+        { l:'medio', c:'Geografia', q:'Em que país fica a antiga cidade inca de Machu Picchu?', o:['Bolívia','Equador','Peru','Chile'], a:2 },
+        { l:'medio', c:'História', q:'Em que ano ocorreu a Proclamação da República no Brasil?', o:['1822','1888','1889','1891'], a:2 },
+        { l:'medio', c:'Ciências', q:'Qual é a velocidade aproximada da luz no vácuo?', o:['30.000 km/s','150.000 km/s','300.000 km/s','1.000.000 km/s'], a:2 },
+        { l:'medio', c:'Artes', q:'De qual país é originário o pintor Pablo Picasso?', o:['França','Itália','Espanha','Portugal'], a:2 },
+        { l:'medio', c:'Geografia', q:'Qual deserto é considerado o maior deserto quente do mundo?', o:['Gobi','Atacama','Saara','Kalahari'], a:2 },
+        { l:'medio', c:'Cultura Geral', q:'Qual idioma tem o maior número de falantes nativos no mundo?', o:['Inglês','Espanhol','Mandarim','Hindi'], a:2 },
+        { l:'medio', c:'Ciências', q:'Qual planeta do Sistema Solar possui mais luas confirmadas atualmente?', o:['Júpiter','Saturno','Urano','Netuno'], a:1 },
+        { l:'medio', c:'História', q:'Qual foi a data da abolição oficial da escravatura no Brasil (Lei Áurea)?', o:['13 de maio de 1888','7 de setembro de 1822','15 de novembro de 1889','21 de abril de 1792'], a:0 },
+        { l:'medio', c:'Geografia', q:'Qual é a capital do Canadá?', o:['Toronto','Vancouver','Ottawa','Montreal'], a:2 },
+
+        // --- DIFÍCIL (30) ---
+        { l:'dificil', c:'Ciências', q:'Qual cientista descobriu a penicilina em 1928?', o:['Louis Pasteur','Alexander Fleming','Robert Koch','Jonas Salk'], a:1 },
+        { l:'dificil', c:'História', q:'Qual tratado dividiu as terras descobertas entre Portugal e Espanha em 1494?', o:['Tratado de Madri','Tratado de Tordesilhas','Tratado de Versalhes','Tratado de Utrecht'], a:1 },
+        { l:'dificil', c:'Geografia', q:'Qual é a capital da Mongólia?', o:['Astana','Ulaanbaatar','Bishkek','Tashkent'], a:1 },
+        { l:'dificil', c:'Ciências', q:'Qual elemento químico possui o símbolo "W" na tabela periódica?', o:['Zircônio','Tungstênio','Vanádio','Ítrio'], a:1 },
+        { l:'dificil', c:'Literatura', q:'Qual escritor português venceu o Prêmio Nobel de Literatura em 1998?', o:['Fernando Pessoa','Eça de Queirós','José Saramago','Luís de Camões'], a:2 },
+        { l:'dificil', c:'História', q:'Em que ano começou a Primeira Guerra Mundial?', o:['1912','1914','1917','1918'], a:1 },
+        { l:'dificil', c:'Corpo Humano', q:'Qual é o menor osso do corpo humano?', o:['Martelo','Bigorna','Estribo','Hioide'], a:2 },
+        { l:'dificil', c:'Geografia', q:'Qual é o ponto mais profundo conhecido nos oceanos da Terra?', o:['Fossa de Porto Rico','Fossa das Marianas','Fossa de Java','Fossa de Tonga'], a:1 },
+        { l:'dificil', c:'Ciências', q:'Qual física e química foi a primeira pessoa a ganhar dois Prêmios Nobel em áreas diferentes?', o:['Rosalind Franklin','Marie Curie','Lise Meitner','Dorothy Hodgkin'], a:1 },
+        { l:'dificil', c:'Artes', q:'Quem compôs "As Quatro Estações"?', o:['Mozart','Beethoven','Antonio Vivaldi','Bach'], a:2 },
+        { l:'dificil', c:'Geografia', q:'Qual estreito separa a Europa da África?', o:['Bósforo','Gibraltar','Magalhães','Ormuz'], a:1 },
+        { l:'dificil', c:'História', q:'Quem foi o primeiro ser humano a viajar para o espaço em 1961?', o:['Neil Armstrong','Buzz Aldrin','Yuri Gagarin','Alan Shepard'], a:2 },
+        { l:'dificil', c:'Ciências', q:'Qual gás compõe a maior parte da atmosfera da Terra (~78%)?', o:['Oxigênio','Gás carbônico','Nitrogênio','Argônio'], a:2 },
+        { l:'dificil', c:'Literatura', q:'Quem escreveu a epopeia grega "A Odisseia"?', o:['Sófocles','Homero','Virgílio','Platão'], a:1 },
+        { l:'dificil', c:'Geografia', q:'Em que país fica localizada a região histórica da Transilvânia?', o:['Hungria','Bulgária','Romênia','Sérvia'], a:2 },
+        { l:'dificil', c:'História', q:'Em que ano foi inaugurada Brasília?', o:['1956','1958','1960','1964'], a:2 },
+        { l:'dificil', c:'Ciências', q:'Qual é o único metal que é líquido à temperatura ambiente padrão?', o:['Gálio','Mercúrio','Césio','Sódio'], a:1 },
+        { l:'dificil', c:'Cultura Geral', q:'Quantas casas possui um tabuleiro oficial de xadrez?', o:['49','56','64','72'], a:2 },
+        { l:'dificil', c:'Geografia', q:'Qual é a capital da Nova Zelândia?', o:['Auckland','Christchurch','Wellington','Queenstown'], a:2 },
+        { l:'dificil', c:'História', q:'Qual imperador romano legalizou o cristianismo com o Édito de Milão em 313 d.C.?', o:['Nero','Augusto','Constantino','Marco Aurélio'], a:2 },
+        { l:'dificil', c:'Ciências', q:'Qual é a unidade de medida da resistência elétrica no Sistema Internacional?', o:['Volt','Ampère','Ohm','Watt'], a:2 },
+        { l:'dificil', c:'Artes', q:'Em que cidade está exposta a escultura "Davi", de Michelangelo?', o:['Roma','Veneza','Florença','Milão'], a:2 },
+        { l:'dificil', c:'Geografia', q:'Qual país possui a maior quantidade de lagos naturais do mundo?', o:['Finlândia','Rússia','Canadá','Suécia'], a:2 },
+        { l:'dificil', c:'Literatura', q:'Qual autor brasileiro escreveu "Grande Sertão: Veredas"?', o:['Guimarães Rosa','Clarice Lispector','Mário de Andrade','Érico Veríssimo'], a:0 },
+        { l:'dificil', c:'Ciências', q:'Qual glândula produz a insulina no corpo humano?', o:['Tireoide','Pâncreas','Fígado','Hipófise'], a:1 },
+        { l:'dificil', c:'História', q:'Quem era o líder da União Soviética durante a Crise dos Mísseis de Cuba (1962)?', o:['Joseph Stalin','Nikita Khrushchev','Leonid Brezhnev','Mikhail Gorbachev'], a:1 },
+        { l:'dificil', c:'Geografia', q:'Qual é a capital do Cazaquistão?', o:['Almaty','Astana','Baku','Tbilisi'], a:1 },
+        { l:'dificil', c:'Ciências', q:'Quantos ossos tem aproximadamente o esqueleto de um ser humano adulto?', o:['186','206','226','246'], a:1 },
+        { l:'dificil', c:'Tecnologia', q:'Em que ano foi criado o protocolo da World Wide Web (WWW) por Tim Berners-Lee?', o:['1983','1989','1995','1998'], a:1 },
+        { l:'dificil', c:'Cultura Geral', q:'Qual país venceu o primeiro torneio oficial da Copa do Mundo de Futebol em 1930?', o:['Brasil','Argentina','Uruguai','Itália'], a:2 }
+      ];
+
+      // Web Audio sound effects (no external files)
+      let audioCtx = null;
+      let muted = false;
+
+      function ensureAudio() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function playTone(freq, duration = 0.14, type = 'sine', vol = 0.12, delay = 0) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + duration + 0.02);
+      }
+
+      const SFX = {
+        click: () => playTone(520, 0.06, 'triangle', 0.08),
+        correct: () => {
+          playTone(523.25, 0.14, 'triangle', 0.14, 0);
+          playTone(659.25, 0.14, 'triangle', 0.14, 0.11);
+          playTone(783.99, 0.25, 'triangle', 0.15, 0.22);
+        },
+        wrong: () => {
+          playTone(190, 0.25, 'sawtooth', 0.11, 0);
+          playTone(145, 0.45, 'sawtooth', 0.12, 0.18);
+        },
+        win: () => {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => playTone(f, 0.28, 'triangle', 0.16, i * 0.11));
+        },
+        help: () => {
+          playTone(440, 0.1, 'sine', 0.1, 0);
+          playTone(660, 0.18, 'sine', 0.1, 0.09);
+        }
+      };
+
+      // Persistent state
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { players: [], ranking: [], muted: false };
+          const p = JSON.parse(raw);
+          return {
+            players: Array.isArray(p.players) ? p.players : [],
+            ranking: Array.isArray(p.ranking) ? p.ranking : [],
+            muted: !!p.muted
+          };
+        } catch {
+          return { players: [], ranking: [], muted: false };
+        }
+      }
+
+      let saved = loadData();
+      muted = saved.muted;
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ players: saved.players, ranking: saved.ranking, muted }));
+        } catch {}
+      }
+
+      // Active match state
+      let view = 'home'; // home | playing | round_end | winner | ranking
+      let game = null;
+      let timerId = null;
+
+      function clearTimer() {
+        if (timerId) { clearInterval(timerId); timerId = null; }
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function escapeHtml(s) {
+        return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      }
+
+      function formatMoney(v) {
+        return 'R$ ' + Number(v || 0).toLocaleString('pt-BR');
+      }
+
+      function showToast(msg) {
+        const c = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'panel rounded-xl px-4 py-2.5 text-xs font-semibold pointer-events-auto';
+        el.style.borderColor = 'var(--gold)';
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2500);
+      }
+
+      function buildQuestionDeck() {
+        const faciles = shuffle(QUESTIONS.filter(q => q.l === 'facil'));
+        const medios = shuffle(QUESTIONS.filter(q => q.l === 'medio'));
+        const dificeis = shuffle(QUESTIONS.filter(q => q.l === 'dificil'));
+        // Extra pool for skips
+        return {
+          main: [...faciles.slice(0, 5), ...medios.slice(0, 5), ...dificeis.slice(0, 6)],
+          extra: {
+            facil: faciles.slice(5),
+            medio: medios.slice(5),
+            dificil: dificeis.slice(6)
+          }
+        };
+      }
+
+      function startTournament(playerNames) {
+        SFX.click();
+        game = {
+          players: playerNames.map(name => ({ name, prize: 0, correct: 0, finished: false, outcome: '' })),
+          currentPlayerIdx: 0,
+          stepIdx: 0,
+          deck: buildQuestionDeck(),
+          helps: { skip: 3, fifty: true, univ: true, cards: true },
+          eliminated: [],
+          locked: false,
+          selectedIdx: null,
+          revealCorrect: false,
+          safePrize: 0,
+          timeLeft: 30,
+          usedSeconds: 0,
+          lastResult: null
+        };
+        view = 'playing';
+        startQuestionTimer();
+        render();
+      }
+
+      function startPlayerTurn() {
+        game.stepIdx = 0;
+        game.deck = buildQuestionDeck();
+        game.helps = { skip: 3, fifty: true, univ: true, cards: true };
+        game.eliminated = [];
+        game.locked = false;
+        game.selectedIdx = null;
+        game.revealCorrect = false;
+        game.safePrize = 0;
+        game.timeLeft = 30;
+        view = 'playing';
+        startQuestionTimer();
+        render();
+      }
+
+      function currentQuestion() {
+        return game.deck.main[game.stepIdx];
+      }
+
+      function startQuestionTimer() {
+        clearTimer();
+        game.timeLeft = 30;
+        timerId = setInterval(() => {
+          if (view !== 'playing' || !game || game.locked) return;
+          game.timeLeft -= 1;
+          const el = document.getElementById('timer-badge');
+          if (el) {
+            el.textContent = `${game.timeLeft}s`;
+            el.style.color = game.timeLeft <= 8 ? '#fca5a5' : 'var(--gold-light)';
+          }
+          if (game.timeLeft <= 0) {
+            clearTimer();
+            handleTimeout();
+          }
+        }, 1000);
+      }
+
+      function handleTimeout() {
+        game.locked = true;
+        game.revealCorrect = true;
+        SFX.wrong();
+        const player = game.players[game.currentPlayerIdx];
+        const finalPrize = game.safePrize;
+        player.prize = finalPrize;
+        player.finished = true;
+        player.outcome = 'Tempo esgotado';
+        recordRanking(player.name, finalPrize, player.correct, 'Tempo esgotado');
+        render();
+        setTimeout(() => {
+          game.lastResult = { name: player.name, prize: finalPrize, reason: 'Tempo esgotado', correct: player.correct, wonMillion: false };
+          view = 'round_end';
+          render();
+        }, 1800);
+      }
+
+      function selectAnswer(idx) {
+        if (game.locked || game.eliminated.includes(idx)) return;
+        clearTimer();
+        game.locked = true;
+        game.selectedIdx = idx;
+        game.revealCorrect = true;
+        const q = currentQuestion();
+        const player = game.players[game.currentPlayerIdx];
+        const isRight = idx === q.a;
+        const prizeObj = PRIZES[game.stepIdx];
+
+        if (isRight) {
+          SFX.correct();
+          player.correct += 1;
+          if (prizeObj.safe) game.safePrize = prizeObj.value;
+
+          if (game.stepIdx === PRIZES.length - 1) {
+            // WON 1 MILLION!
+            player.prize = 1000000;
+            player.finished = true;
+            player.outcome = 'GANHOU 1 MILHÃO!';
+            recordRanking(player.name, 1000000, player.correct, 'MILIONÁRIO');
+            render();
+            if (typeof confetti === 'function') {
+              confetti({ particleCount: 160, spread: 85, origin: { y: 0.6 } });
+            }
+            SFX.win();
+            setTimeout(() => {
+              game.lastResult = { name: player.name, prize: 1000000, reason: 'Acertou todas e levou R$ 1 MILHÃO!', correct: player.correct, wonMillion: true };
+              view = 'round_end';
+              render();
+            }, 1900);
+          } else {
+            render();
+            setTimeout(() => {
+              game.stepIdx += 1;
+              game.eliminated = [];
+              game.locked = false;
+              game.selectedIdx = null;
+              game.revealCorrect = false;
+              startQuestionTimer();
+              render();
+            }, 1250);
+          }
+        } else {
+          SFX.wrong();
+          const finalPrize = game.safePrize;
+          player.prize = finalPrize;
+          player.finished = true;
+          player.outcome = 'Errou';
+          recordRanking(player.name, finalPrize, player.correct, `Parou na Q${prizeObj.q}`);
+          render();
+          setTimeout(() => {
+            game.lastResult = { name: player.name, prize: finalPrize, reason: `Resposta incorreta (era: ${q.o[q.a]})`, correct: player.correct, wonMillion: false };
+            view = 'round_end';
+            render();
+          }, 2100);
+        }
+      }
+
+      function stopAndTakeMoney() {
+        if (game.locked) return;
+        clearTimer();
+        SFX.click();
+        const player = game.players[game.currentPlayerIdx];
+        const take = game.stepIdx === 0 ? 0 : PRIZES[game.stepIdx - 1].value;
+        player.prize = take;
+        player.finished = true;
+        player.outcome = 'Parou';
+        recordRanking(player.name, take, player.correct, 'Parou com prêmio');
+        game.lastResult = { name: player.name, prize: take, reason: 'Decidiu parar e garantir o prêmio!', correct: player.correct, wonMillion: false };
+        view = 'round_end';
+        render();
+      }
+
+      function recordRanking(name, prize, correct, status) {
+        saved.ranking.push({
+          id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name,
+          prize,
+          correct,
+          status,
+          date: new Date().toLocaleDateString('pt-BR')
+        });
+        saved.ranking.sort((a, b) => b.prize - a.prize || b.correct - a.correct);
+        saved.ranking = saved.ranking.slice(0, 50);
+        saveData();
+      }
+
+      // Helps
+      function useSkip() {
+        if (game.locked || game.helps.skip <= 0) return;
+        SFX.help();
+        game.helps.skip -= 1;
+        const level = PRIZES[game.stepIdx].level;
+        const pool = game.deck.extra[level];
+        if (pool && pool.length > 0) {
+          game.deck.main[game.stepIdx] = pool.shift();
+        }
+        game.eliminated = [];
+        startQuestionTimer();
+        showToast(`Pergunta pulada! (${game.helps.skip} pulos restantes)`);
+        render();
+      }
+
+      function useFifty() {
+        if (game.locked || !game.helps.fifty) return;
+        SFX.help();
+        game.helps.fifty = false;
+        const q = currentQuestion();
+        const wrongs = shuffle([0, 1, 2, 3].filter(i => i !== q.a));
+        game.eliminated = wrongs.slice(0, 2);
+        showToast('50/50 aplicado: 2 alternativas removidas.');
+        render();
+      }
+
+      function useUniv() {
+        if (game.locked || !game.helps.univ) return;
+        SFX.help();
+        game.helps.univ = false;
+        const q = currentQuestion();
+        const letters = ['A', 'B', 'C', 'D'];
+        // Generate realistic biased percentages favoring correct answer
+        const weights = [0, 1, 2, 3].map(i => {
+          if (game.eliminated.includes(i)) return 0;
+          return i === q.a ? 48 + Math.floor(Math.random() * 25) : 6 + Math.floor(Math.random() * 18);
+        });
+        const total = weights.reduce((a, b) => a + b, 0) || 1;
+        const pcts = weights.map(w => Math.round((w / total) * 100));
+
+        document.getElementById('help-title').textContent = 'Ajuda dos Universitários';
+        document.getElementById('help-body').innerHTML = `
+          <p class="text-xs mb-3" style="color: var(--text-sub);">Veja como os universitários votaram nesta pergunta:</p>
+          <div class="space-y-2.5">
+            ${letters.map((L, i) => `
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span>${L}) ${escapeHtml(q.o[i])}</span>
+                  <span style="color: var(--gold-light);">${pcts[i]}%</span>
+                </div>
+                <div class="h-2.5 rounded-full overflow-hidden bg-white/10">
+                  <div class="h-full rounded-full gold-gradient" style="width:${pcts[i]}%;"></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        openModal('modal-help');
+        render();
+      }
+
+      function useCards() {
+        if (game.locked || !game.helps.cards) return;
+        SFX.help();
+        game.helps.cards = false;
+        const q = currentQuestion();
+        const deck = shuffle([0, 1, 2, 3]);
+        const labels = { 0: 'Rei (0 erradas)', 1: 'Ás (1 errada)', 2: '2 (2 erradas)', 3: '3 (3 erradas)' };
+
+        document.getElementById('help-title').textContent = 'Ajuda das Cartas';
+        document.getElementById('help-body').innerHTML = `
+          <p class="text-xs mb-3" style="color: var(--text-sub);">Escolha uma carta para eliminar alternativas erradas:</p>
+          <div class="grid grid-cols-2 gap-3" id="cards-grid">
+            ${deck.map((val, idx) => `
+              <button data-pick-card="${val}" class="panel rounded-xl p-5 text-center font-bold hover:border-amber-400 transition">
+                <div class="text-2xl mb-1">🃏</div>
+                <div class="text-xs" style="color: var(--gold-light);">Carta ${idx + 1}</div>
+              </button>
+            `).join('')}
+          </div>
+          <div id="card-result" class="text-xs text-center font-semibold mt-2" style="color: var(--gold-light);"></div>
+        `;
+        openModal('modal-help');
+        document.querySelectorAll('[data-pick-card]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const count = Number(btn.dataset.pickCard);
+            const wrongs = shuffle([0, 1, 2, 3].filter(i => i !== q.a && !game.eliminated.includes(i)));
+            game.eliminated = [...game.eliminated, ...wrongs.slice(0, count)];
+            document.getElementById('card-result').textContent = `Você tirou ${labels[count]}!`;
+            document.querySelectorAll('[data-pick-card]').forEach(b => b.disabled = true);
+            render();
+          });
+        });
+        render();
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        el.classList.remove('hidden'); el.classList.add('flex');
+      }
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        el.classList.add('hidden'); el.classList.remove('flex');
+      }
+
+      // Rendering
+      function renderHome() {
+        const players = saved.players;
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-7 panel rounded-3xl p-6 sm:p-8 space-y-6">
+              <div class="space-y-2">
+                <div class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold" style="background: rgba(245,185,53,0.16); color: var(--gold-light); border: 1px solid rgba(245,185,53,0.35);">
+                  <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> ${QUESTIONS.length} questões de conhecimentos gerais
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+                  Show do <span class="gold-text">Milhão</span> da Família
+                </h1>
+                <p class="text-sm leading-relaxed" style="color: var(--text-sub);">
+                  Adicione os jogadores da família, dispute a escada de <strong>R$ 1 mil até R$ 1 MILHÃO</strong> com todas as ajudas (Universitários, Cartas, 50/50 e 3 Pulos) e coroe o grande campeão no ranking!
+                </p>
+              </div>
+
+              <!-- Add Family Players -->
+              <div class="space-y-3">
+                <label class="text-xs font-bold uppercase tracking-wider" style="color: var(--gold-light);">Jogadores da rodada</label>
+                <form id="form-add-player" class="flex gap-2">
+                  <input id="input-player-name" type="text" placeholder="Nome do familiar (ex.: Lucas, Mãe, Pai...)" class="flex-1 rounded-xl px-4 py-2.5 text-sm outline-none" style="background: rgba(0,0,0,0.35); border: 1.5px solid rgba(245,185,53,0.3); color: #fff;" />
+                  <button type="submit" class="gold-gradient rounded-xl px-4 py-2.5 text-xs font-extrabold shrink-0">+ Adicionar</button>
+                </form>
+
+                <div class="flex flex-wrap gap-2 min-h-[36px]" id="players-list">
+                  ${players.length === 0
+                    ? `<span class="text-xs" style="color: var(--text-sub);">Adicione pelo menos 1 jogador para começar.</span>`
+                    : players.map((p, i) => `
+                        <span class="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(245,185,53,0.35);">
+                          ${escapeHtml(p)}
+                          <button data-remove-player="${i}" class="opacity-60 hover:opacity-100 hover:text-red-400">✕</button>
+                        </span>
+                      `).join('')
+                  }
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button id="btn-start-game" class="gold-gradient rounded-2xl px-7 py-3.5 text-sm font-black shadow-lg hover:opacity-95 transition flex items-center gap-2 ${players.length === 0 ? 'opacity-50' : ''}">
+                  <i data-lucide="play" class="h-4 w-4"></i> COMEÇAR TORNEIO
+                </button>
+                <button id="btn-open-share" class="rounded-2xl px-5 py-3.5 text-xs font-bold bg-white/10 hover:bg-white/15 transition flex items-center gap-2">
+                  <i data-lucide="share-2" class="h-4 w-4" style="color: var(--gold);"></i> Desafiar família online
+                </button>
+              </div>
+            </div>
+
+            <!-- Right column: Mini Ranking & Rules -->
+            <div class="lg:col-span-5 space-y-4">
+              <div class="panel rounded-3xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-bold flex items-center gap-2"><i data-lucide="crown" class="h-4 w-4" style="color: var(--gold);"></i> Top 5 da Família</h2>
+                  <button id="btn-home-ranking" class="text-[11px] font-semibold hover:underline" style="color: var(--gold-light);">Ver completo</button>
+                </div>
+                ${saved.ranking.length === 0
+                  ? `<div class="rounded-xl p-4 text-center text-xs" style="background: rgba(0,0,0,0.25); color: var(--text-sub);">Nenhuma partida finalizada ainda.</div>`
+                  : `<div class="space-y-2">${saved.ranking.slice(0, 5).map((r, i) => `
+                      <div class="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs" style="background: rgba(0,0,0,0.25);">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="font-black w-5" style="color: ${i === 0 ? '#ffd970' : i === 1 ? '#cbd5e1' : i === 2 ? '#fdba74' : 'var(--text-sub)'};">${i + 1}º</span>
+                          <span class="font-semibold truncate">${escapeHtml(r.name)}</span>
+                        </div>
+                        <span class="font-extrabold shrink-0" style="color: var(--gold-light);">${formatMoney(r.prize)}</span>
+                      </div>
+                    `).join('')}</div>`
+                }
+              </div>
+
+              <div class="panel rounded-3xl p-5 space-y-2.5 text-xs" style="color: var(--text-sub);">
+                <div class="font-bold text-white text-sm">Como jogar em família</div>
+                <div>• <strong class="text-white">Presencial / Sala:</strong> todos jogam na mesma tela (TV, iPad ou celular), alternando a vez.</div>
+                <div>• <strong class="text-white">Online à distância:</strong> cada parente abre o link e depois basta usar <em>Desafiar família online</em> para copiar e mesclar os placares!</div>
+                <div>• <strong class="text-white">Pontos de segurança:</strong> R$ 5 mil e R$ 50 mil. Se errar, leva o último porto seguro.</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderPlaying() {
+        const q = currentQuestion();
+        const player = game.players[game.currentPlayerIdx];
+        const prize = PRIZES[game.stepIdx];
+        const letters = ['A', 'B', 'C', 'D'];
+
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div class="lg:col-span-9 space-y-4">
+              <!-- Player Header -->
+              <div class="panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="gold-gradient h-9 w-9 rounded-xl flex items-center justify-center font-black text-sm shrink-0">${escapeHtml(player.name.charAt(0).toUpperCase())}</div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold truncate">Vez de <span style="color: var(--gold-light);">${escapeHtml(player.name)}</span> (${game.currentPlayerIdx + 1}/${game.players.length})</div>
+                    <div class="text-[11px]" style="color: var(--text-sub);">Valendo <strong class="text-white">${prize.label}</strong> · Porto seguro: ${formatMoney(game.safePrize)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="timer-badge" class="rounded-lg px-3 py-1 text-xs font-black" style="background: rgba(0,0,0,0.35); border: 1px solid rgba(245,185,53,0.35); color: ${game.timeLeft <= 8 ? '#fca5a5' : 'var(--gold-light)'};">${game.timeLeft}s</span>
+                  <button id="btn-stop" class="rounded-lg px-3 py-1.5 text-xs font-bold bg-red-600/20 text-red-300 border border-red-500/30 hover:bg-red-600/35 transition">
+                    Parar (${game.stepIdx === 0 ? 'R$ 0' : PRIZES[game.stepIdx - 1].label})
+                  </button>
+                </div>
+              </div>
+
+              <!-- Question Card -->
+              <div class="question-box rounded-3xl p-6 sm:p-8 space-y-3">
+                <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style="color: var(--gold-light);">
+                  <span>Pergunta ${prize.q} de ${PRIZES.length}</span>
+                  <span>${escapeHtml(q.c)}</span>
+                </div>
+                <h2 class="text-lg sm:text-2xl font-bold leading-snug text-white">${escapeHtml(q.q)}</h2>
+              </div>
+
+              <!-- Options -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${q.o.map((opt, idx) => {
+                  const isElim = game.eliminated.includes(idx);
+                  let cls = 'option-btn';
+                  if (isElim) cls += ' eliminated';
+                  if (game.revealCorrect) {
+                    if (idx === q.a) cls += ' correct';
+                    else if (idx === game.selectedIdx) cls += ' wrong';
+                  }
+                  return `
+                    <button data-opt="${idx}" ${game.locked || isElim ? 'disabled' : ''} class="${cls} rounded-2xl p-4 text-left flex items-center gap-3">
+                      <span class="h-8 w-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0" style="background: rgba(245,185,53,0.18); color: var(--gold-light);">${letters[idx]}</span>
+                      <span class="text-sm font-semibold">${escapeHtml(opt)}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Helps Bar -->
+              <div class="panel rounded-2xl p-3 flex flex-wrap items-center justify-center gap-2.5">
+                <button id="help-skip" ${game.helps.skip <= 0 || game.locked ? 'disabled' : ''} class="rounded-xl px-4 py-2 text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-30 transition flex items-center gap-1.5">
+                  <i data-lucide="skip-forward" class="h-4 w-4" style="color: var(--gold);"></i> Pular (${game.helps.skip})
+                </button>
+                <button id="help-fifty" ${!game.helps.fifty || game.locked ? 'disabled' : ''} class="rounded-xl px-4 py-2 text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-30 transition flex items-center gap-1.5">
+                  <i data-lucide="percent" class="h-4 w-4" style="color: var(--gold);"></i> 50/50
+                </button>
+                <button id="help-univ" ${!game.helps.univ || game.locked ? 'disabled' : ''} class="rounded-xl px-4 py-2 text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-30 transition flex items-center gap-1.5">
+                  <i data-lucide="graduation-cap" class="h-4 w-4" style="color: var(--gold);"></i> Universitários
+                </button>
+                <button id="help-cards" ${!game.helps.cards || game.locked ? 'disabled' : ''} class="rounded-xl px-4 py-2 text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-30 transition flex items-center gap-1.5">
+                  <i data-lucide="spade" class="h-4 w-4" style="color: var(--gold);"></i> Cartas
+                </button>
+              </div>
+            </div>
+
+            <!-- Prize Ladder -->
+            <aside class="lg:col-span-3 panel rounded-2xl p-3.5 space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider px-2 pb-1.5" style="color: var(--gold-light);">Escada de Prêmios</div>
+              ${[...PRIZES].reverse().map(p => {
+                const idx = p.q - 1;
+                const cls = idx === game.stepIdx ? 'active' : idx < game.stepIdx ? 'passed' : p.safe ? 'safe' : '';
+                return `<div class="ladder-item ${cls}"><span>${p.q}.</span><span>${p.label}${p.safe && idx !== game.stepIdx ? ' ★' : ''}</span></div>`;
+              }).join('')}
+            </aside>
+          </div>
+        `;
+      }
+
+      function renderRoundEnd() {
+        const res = game.lastResult;
+        const hasNext = game.currentPlayerIdx < game.players.length - 1;
+        const nextName = hasNext ? game.players[game.currentPlayerIdx + 1].name : '';
+
+        return `
+          <div class="max-w-xl mx-auto panel rounded-3xl p-8 text-center space-y-5">
+            <div class="text-5xl">${res.wonMillion ? '🏆' : res.prize >= 50000 ? '🎉' : '👏'}</div>
+            <div class="space-y-1">
+              <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--gold-light);">Fim da vez de ${escapeHtml(res.name)}</div>
+              <div class="text-3xl sm:text-4xl font-black gold-text">${formatMoney(res.prize)}</div>
+              <p class="text-xs pt-1" style="color: var(--text-sub);">${escapeHtml(res.reason)} · ${res.correct} acerto(s)</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              ${hasNext
+                ? `<button id="btn-next-player" class="gold-gradient rounded-2xl px-6 py-3 text-sm font-black">Próximo: ${escapeHtml(nextName)} →</button>`
+                : `<button id="btn-show-winner" class="gold-gradient rounded-2xl px-6 py-3 text-sm font-black">Ver Grande Vencedor 🏆</button>`
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      function renderWinner() {
+        const sorted = [...game.players].sort((a, b) => b.prize - a.prize || b.correct - a.correct);
+        const champ = sorted[0];
+        return `
+          <div class="max-w-2xl mx-auto panel rounded-3xl p-7 sm:p-9 text-center space-y-6">
+            <div class="text-6xl">👑</div>
+            <div class="space-y-1">
+              <div class="text-xs font-bold uppercase tracking-widest" style="color: var(--gold-light);">Grande Vencedor da Rodada</div>
+              <h2 class="text-3xl sm:text-4xl font-black gold-text">${escapeHtml(champ.name)}</h2>
+              <div class="text-xl font-bold text-white">${formatMoney(champ.prize)} · ${champ.correct} acerto(s)</div>
+            </div>
+
+            <div class="space-y-2 text-left">
+              ${sorted.map((p, i) => `
+                <div class="flex items-center justify-between rounded-xl px-4 py-3 text-sm" style="background: rgba(0,0,0,0.28); border: 1px solid ${i === 0 ? 'rgba(245,185,53,0.5)' : 'rgba(255,255,255,0.08)'};">
+                  <div class="flex items-center gap-3">
+                    <span class="font-black text-base w-6" style="color: ${i === 0 ? '#ffd970' : '#a8b7d4'};">${i + 1}º</span>
+                    <span class="font-bold">${escapeHtml(p.name)}</span>
+                  </div>
+                  <div class="text-right">
+                    <div class="font-extrabold" style="color: var(--gold-light);">${formatMoney(p.prize)}</div>
+                    <div class="text-[11px]" style="color: var(--text-sub);">${p.correct} acerto(s)</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              <button id="btn-play-again" class="gold-gradient rounded-2xl px-6 py-3 text-sm font-black">Jogar novamente</button>
+              <button id="btn-winner-ranking" class="rounded-2xl px-5 py-3 text-xs font-bold bg-white/10 hover:bg-white/15 transition">Ranking geral</button>
+              <button id="btn-winner-share" class="rounded-2xl px-5 py-3 text-xs font-bold bg-white/10 hover:bg-white/15 transition">Compartilhar placar</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderRanking() {
+        return `
+          <div class="max-w-3xl mx-auto panel rounded-3xl p-6 sm:p-8 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl font-black gold-text flex items-center gap-2"><i data-lucide="trophy" class="h-5 w-5" style="color: var(--gold);"></i> Ranking Geral da Família</h2>
+                <p class="text-xs mt-0.5" style="color: var(--text-sub);">Histórico salvo automaticamente neste aparelho.</p>
+              </div>
+              <div class="flex gap-2">
+                <button id="btn-rank-share" class="gold-gradient rounded-xl px-3.5 py-2 text-xs font-extrabold">Exportar / Mesclar</button>
+                <button id="btn-rank-reset" class="rounded-xl px-3.5 py-2 text-xs font-semibold bg-red-600/20 text-red-300 hover:bg-red-600/35 transition">Zerar</button>
+              </div>
+            </div>
+
+            ${saved.ranking.length === 0
+              ? `<div class="rounded-2xl p-8 text-center text-sm" style="background: rgba(0,0,0,0.25); color: var(--text-sub);">Nenhuma partida registrada ainda.</div>`
+              : `
+                <div class="space-y-2">
+                  ${saved.ranking.map((r, i) => `
+                    <div class="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm" style="background: rgba(0,0,0,0.25); border: 1px solid ${i === 0 ? 'rgba(245,185,53,0.45)' : 'rgba(255,255,255,0.06)'};">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span class="font-black w-7 text-center shrink-0" style="color: ${i === 0 ? '#ffd970' : i === 1 ? '#cbd5e1' : i === 2 ? '#fdba74' : 'var(--text-sub)'};">${i === 1 ? '🥈' : i === 2 ? '🥉' : i === 0 ? '🥇' : `${i + 1}º`}</span>
+                        <div class="min-w-0">
+                          <div class="font-bold truncate">${escapeHtml(r.name)}</div>
+                          <div class="text-[11px] truncate" style="color: var(--text-sub);">${r.correct} acerto(s) · ${escapeHtml(r.status || '')} · ${escapeHtml(r.date || '')}</div>
+                        </div>
+                      </div>
+                      <div class="font-black shrink-0" style="color: var(--gold-light);">${formatMoney(r.prize)}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              `
+            }
+          </div>
+        `;
+      }
+
+      function render() {
+        const main = document.getElementById('main');
+        const info = document.getElementById('header-bank-info');
+        if (info) info.textContent = `Banco de ${QUESTIONS.length} questões · Edição Família`;
+        const mIcon = document.getElementById('mute-icon');
+        if (mIcon) mIcon.setAttribute('data-lucide', muted ? 'volume-x' : 'volume-2');
+
+        if (view === 'home') main.innerHTML = renderHome();
+        else if (view === 'playing') main.innerHTML = renderPlaying();
+        else if (view === 'round_end') main.innerHTML = renderRoundEnd();
+        else if (view === 'winner') main.innerHTML = renderWinner();
+        else if (view === 'ranking') main.innerHTML = renderRanking();
+
+        bindEvents();
+        lucide.createIcons();
+      }
+
+      function openShareModal() {
+        const payload = { v: 1, ranking: saved.ranking.slice(0, 20) };
+        document.getElementById('share-code-box').value = JSON.stringify(payload);
+        openModal('modal-share');
+      }
+
+      function bindEvents() {
+        const addForm = document.getElementById('form-add-player');
+        if (addForm) {
+          addForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = document.getElementById('input-player-name');
+            const name = inp.value.trim();
+            if (!name) return;
+            saved.players.push(name);
+            saveData();
+            SFX.click();
+            inp.value = '';
+            render();
+          });
+        }
+
+        document.querySelectorAll('[data-remove-player]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            saved.players.splice(Number(btn.dataset.removePlayer), 1);
+            saveData();
+            render();
+          });
+        });
+
+        const startBtn = document.getElementById('btn-start-game');
+        if (startBtn) {
+          startBtn.addEventListener('click', () => {
+            if (saved.players.length === 0) {
+              showToast('Adicione pelo menos 1 jogador para começar!');
+              return;
+            }
+            startTournament(saved.players);
+          });
+        }
+
+        const homeRank = document.getElementById('btn-home-ranking');
+        if (homeRank) homeRank.addEventListener('click', () => { view = 'ranking'; render(); });
+
+        const openShare = document.getElementById('btn-open-share');
+        if (openShare) openShare.addEventListener('click', openShareModal);
+
+        document.querySelectorAll('[data-opt]').forEach(btn => {
+          btn.addEventListener('click', () => selectAnswer(Number(btn.dataset.opt)));
+        });
+
+        const stopBtn = document.getElementById('btn-stop');
+        if (stopBtn) stopBtn.addEventListener('click', stopAndTakeMoney);
+
+        const hs = document.getElementById('help-skip'); if (hs) hs.addEventListener('click', useSkip);
+        const hf = document.getElementById('help-fifty'); if (hf) hf.addEventListener('click', useFifty);
+        const hu = document.getElementById('help-univ'); if (hu) hu.addEventListener('click', useUniv);
+        const hc = document.getElementById('help-cards'); if (hc) hc.addEventListener('click', useCards);
+
+        const nextBtn = document.getElementById('btn-next-player');
+        if (nextBtn) {
+          nextBtn.addEventListener('click', () => {
+            game.currentPlayerIdx += 1;
+            startPlayerTurn();
+          });
+        }
+
+        const winBtn = document.getElementById('btn-show-winner');
+        if (winBtn) {
+          winBtn.addEventListener('click', () => {
+            view = 'winner';
+            SFX.win();
+            if (typeof confetti === 'function') confetti({ particleCount: 150, spread: 80, origin: { y: 0.55 } });
+            render();
+          });
+        }
+
+        const againBtn = document.getElementById('btn-play-again');
+        if (againBtn) againBtn.addEventListener('click', () => startTournament(saved.players));
+        const wrBtn = document.getElementById('btn-winner-ranking');
+        if (wrBtn) wrBtn.addEventListener('click', () => { view = 'ranking'; render(); });
+        const wsBtn = document.getElementById('btn-winner-share');
+        if (wsBtn) wsBtn.addEventListener('click', openShareModal);
+
+        const rsBtn = document.getElementById('btn-rank-share');
+        if (rsBtn) rsBtn.addEventListener('click', openShareModal);
+        const rrBtn = document.getElementById('btn-rank-reset');
+        if (rrBtn) rrBtn.addEventListener('click', () => openModal('modal-reset-rank'));
+      }
+
+      // Static header & modal listeners
+      document.getElementById('btn-nav-home').addEventListener('click', () => { clearTimer(); view = 'home'; render(); });
+      document.getElementById('btn-nav-ranking').addEventListener('click', () => { clearTimer(); view = 'ranking'; render(); });
+      document.getElementById('btn-mute').addEventListener('click', () => {
+        muted = !muted;
+        saveData();
+        render();
+      });
+
+      document.getElementById('btn-close-help').addEventListener('click', () => closeModal('modal-help'));
+      document.getElementById('btn-ok-help').addEventListener('click', () => closeModal('modal-help'));
+      document.getElementById('btn-close-share').addEventListener('click', () => closeModal('modal-share'));
+
+      document.getElementById('btn-copy-share').addEventListener('click', () => {
+        const box = document.getElementById('share-code-box');
+        box.select();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value);
+          else document.execCommand('copy');
+        } catch {
+          try { document.execCommand('copy'); } catch {}
+        }
+        showToast('Placar copiado! Cole no grupo da família.');
+      });
+
+      document.getElementById('btn-import-share').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('share-code-box').value);
+          if (!parsed || !Array.isArray(parsed.ranking)) throw new Error();
+          const ids = new Set(saved.ranking.map(r => r.id));
+          let added = 0;
+          parsed.ranking.forEach(r => {
+            if (r && r.name && !ids.has(r.id)) {
+              saved.ranking.push(r);
+              added += 1;
+            }
+          });
+          saved.ranking.sort((a, b) => b.prize - a.prize || b.correct - a.correct);
+          saveData();
+          closeModal('modal-share');
+          showToast(`${added} pontuação(ões) adicionada(s) ao ranking!`);
+          render();
+        } catch {
+          showToast('Código inválido. Cole o código copiado do jogo.');
+        }
+      });
+
+      document.getElementById('btn-cancel-rank-reset').addEventListener('click', () => closeModal('modal-reset-rank'));
+      document.getElementById('btn-confirm-rank-reset').addEventListener('click', () => {
+        saved.ranking = [];
+        saveData();
+        closeModal('modal-reset-rank');
+        showToast('Ranking zerado.');
+        render();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "Jogo do Milhão da Família",
+  "short_name": "Milhão",
+  "description": "Jogo do Milhão com 90 questões de conhecimentos gerais, ranking e vencedor.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#070d1f",
+  "theme_color": "#f5b935",
+  "lang": "pt-BR"
+}
